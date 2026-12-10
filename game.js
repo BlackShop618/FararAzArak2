@@ -24,30 +24,57 @@ const music = document.getElementById("music");
 const coinSound = document.getElementById("coin-sound");
 const deathSound = document.getElementById("death-sound");
 
-// ===== سازگاری iOS: آنلاک کردن صداها با اولین تعامل =====
+// ===== تشخیص پلتفرم =====
+const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+  (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
+// ===== آنلاک صدا (مخصوص iOS) =====
 let audioUnlocked = false;
 
 function unlockAudio() {
   if (audioUnlocked) return;
   audioUnlocked = true;
 
-  // پخش و توقف فوری برای آنلاک کردن
   [music, coinSound, deathSound].forEach(audio => {
-    audio.load();
-    const p = audio.play();
-    if (p && p.then) {
-      p.then(() => {
+    try {
+      audio.load();
+      const p = audio.play();
+      if (p && p.then) {
+        p.then(() => {
+          audio.pause();
+          audio.currentTime = 0;
+        }).catch(() => {});
+      } else {
         audio.pause();
         audio.currentTime = 0;
-      }).catch(() => {});
-    }
+      }
+    } catch (e) {}
   });
 }
 
-// روی هر تعامل کاربر، صدا رو آنلاک کن
 ["touchstart", "touchend", "click", "keydown"].forEach(evt => {
   document.addEventListener(evt, unlockAudio, { once: true, passive: true });
 });
+
+// ===== پخش امن صدا =====
+function safePlay(audio, loop) {
+  try {
+    audio.currentTime = 0;
+    const p = audio.play();
+    if (p && p.catch) {
+      p.catch(() => {
+        // اگه بلاک شد، روی اولین تعامل بعدی دوباره تلاش کن
+        const retry = () => {
+          audio.play().catch(() => {});
+          document.removeEventListener("touchstart", retry);
+          document.removeEventListener("click", retry);
+        };
+        document.addEventListener("touchstart", retry, { once: true });
+        document.addEventListener("click", retry, { once: true });
+      });
+    }
+  } catch (e) {}
+}
 
 // ===== متغیرها =====
 let W = 0;
@@ -85,12 +112,16 @@ document.querySelectorAll(".difficulty button").forEach(button => {
   });
 });
 
-// تنظیم اندازه صفحه
+// ===== تنظیم اندازه صفحه =====
 function resize() {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-  W = window.innerWidth;
-  H = window.innerHeight;
+  // visualViewport روی iOS دقیق‌تره
+  const vw = window.visualViewport ? window.visualViewport.width : window.innerWidth;
+  const vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+
+  W = vw;
+  H = vh;
 
   canvas.width = W * dpr;
   canvas.height = H * dpr;
@@ -106,8 +137,14 @@ function resize() {
 
 window.addEventListener("resize", resize);
 window.addEventListener("orientationchange", () => {
-  setTimeout(resize, 100);
+  setTimeout(resize, 150);
 });
+
+// visualViewport برای iOS (نوار آدرس Safari)
+if (window.visualViewport) {
+  window.visualViewport.addEventListener("resize", resize);
+  window.visualViewport.addEventListener("scroll", resize);
+}
 
 // عرض جاده
 function roadWidth(y) {
@@ -140,18 +177,14 @@ function drawRoad() {
   ctx.lineWidth = Math.max(2, W * 0.004);
   ctx.lineCap = "round";
 
-  const topLeft1 = laneX(0.5, 0);
-  const bottomLeft1 = laneX(0.5, 1);
   ctx.beginPath();
-  ctx.moveTo(topLeft1, H * 0.28);
-  ctx.lineTo(bottomLeft1, H);
+  ctx.moveTo(laneX(0.5, 0), H * 0.28);
+  ctx.lineTo(laneX(0.5, 1), H);
   ctx.stroke();
 
-  const topRight1 = laneX(1.5, 0);
-  const bottomRight1 = laneX(1.5, 1);
   ctx.beginPath();
-  ctx.moveTo(topRight1, H * 0.28);
-  ctx.lineTo(bottomRight1, H);
+  ctx.moveTo(laneX(1.5, 0), H * 0.28);
+  ctx.lineTo(laneX(1.5, 1), H);
   ctx.stroke();
 }
 
@@ -223,13 +256,7 @@ function drawObjects() {
 function collectCoin() {
   score++;
   scoreText.textContent = score;
-
-  // iOS: از play() استفاده کن و catch کن
-  try {
-    coinSound.currentTime = 0;
-    const p = coinSound.play();
-    if (p && p.catch) p.catch(() => {});
-  } catch (e) {}
+  safePlay(coinSound);
 
   if (score > best) {
     best = score;
@@ -258,12 +285,7 @@ function die() {
   if (!running) return;
   running = false;
   music.pause();
-
-  try {
-    deathSound.currentTime = 0;
-    const p = deathSound.play();
-    if (p && p.catch) p.catch(() => {});
-  } catch (e) {}
+  safePlay(deathSound);
 
   finalScore.textContent = score;
   hud.classList.add("hidden");
@@ -330,38 +352,70 @@ document.addEventListener("keydown", e => {
   if (e.key === "ArrowRight") { e.preventDefault(); moveRight(); }
 });
 
-// کنترل موبایل - هم pointerdown هم touchstart برای iOS
+// ===== کنترل موبایل (سازگار با iOS و اندروید) =====
 const leftBtn = document.getElementById("left-btn");
 const rightBtn = document.getElementById("right-btn");
 
-function bindBtn(btn, handler) {
-  // برای iOS: touchstart با preventDefault
+function bindButton(btn, handler) {
+  let lastTouch = 0;
+
+  // touchstart برای iOS و اندروید
   btn.addEventListener("touchstart", e => {
     e.preventDefault();
+    e.stopPropagation();
+    lastTouch = Date.now();
     handler();
   }, { passive: false });
 
-  // برای دسکتاپ و اندروید
+  // pointerdown برای دسکتاپ و مرورگرهای مدرن
   btn.addEventListener("pointerdown", e => {
+    // اگه همین الان touchstart اجرا شده، دوباره اجرا نکن
+    if (Date.now() - lastTouch < 500) return;
     e.preventDefault();
     handler();
   });
 }
 
-bindBtn(leftBtn, moveLeft);
-bindBtn(rightBtn, moveRight);
+bindButton(leftBtn, moveLeft);
+bindButton(rightBtn, moveRight);
 
-// جلوگیری از زوم دو انگشتی روی iOS
+// جلوگیری از زوم و اسکرول روی موبایل
 document.addEventListener("gesturestart", e => e.preventDefault());
+document.addEventListener("gesturechange", e => e.preventDefault());
+
+let touchStartY = 0;
+document.addEventListener("touchstart", e => {
+  if (e.touches.length === 1) {
+    touchStartY = e.touches[0].clientY;
+  } else if (e.touches.length > 1) {
+    e.preventDefault();
+  }
+}, { passive: false });
+
 document.addEventListener("touchmove", e => {
-  if (e.touches.length > 1) e.preventDefault();
+  if (e.touches.length > 1) {
+    e.preventDefault();
+    return;
+  }
+  // جلوگیری از pull-to-refresh
+  if (e.touches.length === 1 && running) {
+    e.preventDefault();
+  }
+}, { passive: false });
+
+// جلوگیری از دابل تپ زوم
+let lastTouchEnd = 0;
+document.addEventListener("touchend", e => {
+  const now = Date.now();
+  if (now - lastTouchEnd <= 300) {
+    e.preventDefault();
+  }
+  lastTouchEnd = now;
 }, { passive: false });
 
 // ===== شروع بازی =====
 function startGame() {
-  // iOS: صدا رو داخل handler مستقیم کاربر آنلاک کن
   unlockAudio();
-
   running = false;
 
   if (animationId !== null) {
@@ -373,14 +427,19 @@ function startGame() {
   gameOver.classList.add("hidden");
   loading.classList.remove("hidden");
 
-  // بدون decode() که روی iOS مشکل داره
+  // انتظار برای لود تصاویر (بدون decode که روی iOS مشکل داره)
   const waitImages = () => {
     return new Promise(resolve => {
       let count = 0;
       const total = 3;
+      let resolved = false;
       const check = () => {
+        if (resolved) return;
         count++;
-        if (count >= total) resolve();
+        if (count >= total) {
+          resolved = true;
+          resolve();
+        }
       };
 
       [character, obstacleImage, coinImage].forEach(img => {
@@ -389,20 +448,18 @@ function startGame() {
         } else {
           img.addEventListener("load", check, { once: true });
           img.addEventListener("error", check, { once: true });
-          // تایم‌اوت برای اطمینان
-          setTimeout(check, 2000);
+          setTimeout(check, 2500);
         }
       });
     });
   };
 
   waitImages().then(() => {
-    // صدا رو داخل همین Promise هم دوباره امتحان کن
+    // پخش موسیقی داخل handler مستقیم کاربر
     music.currentTime = 0;
     const playPromise = music.play();
     if (playPromise && playPromise.catch) {
       playPromise.catch(() => {
-        // اگه بلاک شد، بعد از اولین تعامل دوباره امتحان کن
         const retry = () => {
           music.play().catch(() => {});
           document.removeEventListener("touchstart", retry);
@@ -413,7 +470,6 @@ function startGame() {
       });
     }
 
-    // تاخیر کوتاه‌تر برای iOS
     setTimeout(() => {
       loading.classList.add("hidden");
       hud.classList.remove("hidden");
