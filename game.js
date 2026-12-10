@@ -20,12 +20,13 @@
   const gameOver = $("game-over");
   const hud = $("hud");
   const controls = $("controls");
+  const shilaQuestion = $("shila-question");
+  const shilaBlack = $("shila-black");
 
   const scoreText = $("score");
   const bestText = $("best");
   const finalScore = $("final-score");
 
-  // ===== تصاویر =====
   const character = new Image();
   character.src = "assets/character.png";
 
@@ -35,12 +36,10 @@
   const coinImage = new Image();
   coinImage.src = "assets/coin.png";
 
-  // ===== صداها =====
   const music = $("music");
   const coinSound = $("coin-sound");
   const deathSound = $("death-sound");
 
-  // ===== متغیرها =====
   let W = 0;
   let H = 0;
 
@@ -110,7 +109,7 @@
   }
 
   // ===== انتخاب سختی =====
-  const difficultyButtons = document.querySelectorAll(".difficulty button");
+  const difficultyButtons = document.querySelectorAll(".difficulty button[data-level]");
   if (difficultyButtons.length) {
     difficultyButtons.forEach(button => {
       button.addEventListener("click", () => {
@@ -186,7 +185,6 @@
     ctx.stroke();
   }
 
-  // ===== رسم تصویر با fallback =====
   function drawImageOrFallback(img, x, y, w, h, color) {
     if (img && img.complete && img.naturalWidth > 0) {
       try {
@@ -194,7 +192,6 @@
         return;
       } catch (e) {}
     }
-    // fallback: همیشه رسم کن
     ctx.fillStyle = color;
     ctx.fillRect(x - w / 2, y - h, w, h);
   }
@@ -346,23 +343,50 @@
     if (e.key === "ArrowRight") { e.preventDefault(); moveRight(); }
   });
 
-  // ===== دکمه‌های لمسی =====
-  const leftBtn = $("left-btn");
-  const rightBtn = $("right-btn");
+  // ===== دکمه‌های لمسی با flag محافظ (سازگار با iOS) =====
+  function bindButton(btn, handler) {
+    if (!btn) return;
 
-  if (leftBtn) {
-    leftBtn.addEventListener("click", e => {
+    let lastTouch = 0;
+    let touchHandled = false;
+
+    const onTouchStart = e => {
       e.preventDefault();
-      moveLeft();
-    });
+      e.stopPropagation();
+      if (touchHandled) return;
+      touchHandled = true;
+      lastTouch = Date.now();
+      handler();
+      setTimeout(() => { touchHandled = false; }, 400);
+    };
+
+    const onPointerDown = e => {
+      // اگه همین الان touchstart اجرا شده، نادیده بگیر
+      if (Date.now() - lastTouch < 500) return;
+      if (e.pointerType === "touch") return; // touchstart قبلاً اجرا شده
+      e.preventDefault();
+      handler();
+    };
+
+    const onClick = e => {
+      e.preventDefault();
+      // اگه touch یا pointer قبلاً اجرا شده، نادیده بگیر
+      if (Date.now() - lastTouch < 500) return;
+      handler();
+    };
+
+    // فقط برای دستگاه‌های لمسی touchstart
+    if ("ontouchstart" in window) {
+      btn.addEventListener("touchstart", onTouchStart, { passive: false });
+    }
+    // pointerdown برای دستگاه‌های غیرلمسی
+    btn.addEventListener("pointerdown", onPointerDown);
+    // click به عنوان fallback نهایی
+    btn.addEventListener("click", onClick);
   }
 
-  if (rightBtn) {
-    rightBtn.addEventListener("click", e => {
-      e.preventDefault();
-      moveRight();
-    });
-  }
+  bindButton($("left-btn"), moveLeft);
+  bindButton($("right-btn"), moveRight);
 
   // ===== جلوگیری از زوم =====
   try {
@@ -394,18 +418,15 @@
         attempts++;
 
         const onLoad = () => {
-          console.log("✅ تصویر لود شد:", src);
           cleanup();
           resolve(true);
         };
 
         const onError = () => {
-          console.warn("⚠️ تلاش", attempts, "برای لود:", src);
           cleanup();
           if (attempts < maxAttempts) {
             setTimeout(tryLoad, 500);
           } else {
-            console.error("❌ تصویر لود نشد:", src);
             resolve(false);
           }
         };
@@ -418,7 +439,6 @@
         img.addEventListener("load", onLoad, { once: true });
         img.addEventListener("error", onError, { once: true });
 
-        // cache busting برای تلاش‌های بعدی
         const separator = src.includes("?") ? "&" : "?";
         img.src = attempts === 1 ? src : src + separator + "retry=" + attempts;
       };
@@ -426,6 +446,48 @@
       tryLoad();
     });
   }
+
+  // ===== دکمه شیلا =====
+  const shilaBtn = $("shila-btn");
+  const shilaYes = $("shila-yes");
+  const shilaNo = $("shila-no");
+
+  function bindSimple(btn, handler) {
+    if (!btn) return;
+    let handled = false;
+    btn.addEventListener("click", e => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (handled) return;
+      handled = true;
+      handler();
+      setTimeout(() => { handled = false; }, 400);
+    }, { passive: false });
+    btn.addEventListener("touchstart", e => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (handled) return;
+      handled = true;
+      handler();
+      setTimeout(() => { handled = false; }, 400);
+    }, { passive: false });
+  }
+
+  bindSimple(shilaBtn, () => {
+    if (running) return;
+    if (menu) menu.classList.add("hidden");
+    if (shilaQuestion) shilaQuestion.classList.remove("hidden");
+  });
+
+  bindSimple(shilaYes, () => {
+    if (shilaQuestion) shilaQuestion.classList.add("hidden");
+    if (shilaBlack) shilaBlack.classList.remove("hidden");
+  });
+
+  bindSimple(shilaNo, () => {
+    if (shilaQuestion) shilaQuestion.classList.add("hidden");
+    if (menu) menu.classList.remove("hidden");
+  });
 
   // ===== شروع بازی =====
   function startGame() {
@@ -439,19 +501,17 @@
 
     if (menu) menu.classList.add("hidden");
     if (gameOver) gameOver.classList.add("hidden");
+    if (shilaQuestion) shilaQuestion.classList.add("hidden");
+    if (shilaBlack) shilaBlack.classList.add("hidden");
     if (loading) loading.classList.remove("hidden");
 
-    // لود همه تصاویر با retry
     const loadPromises = [
       loadImageWithRetry(character, "assets/character.png", 3),
       loadImageWithRetry(obstacleImage, "assets/obstacle.png", 3),
       loadImageWithRetry(coinImage, "assets/coin.png", 3)
     ];
 
-    Promise.all(loadPromises).then(results => {
-      console.log("نتیجه لود تصاویر:", results);
-
-      // پخش موسیقی
+    Promise.all(loadPromises).then(() => {
       if (music) {
         music.currentTime = 0;
         const playPromise = music.play();
@@ -500,6 +560,8 @@
     if (gameOver) gameOver.classList.add("hidden");
     if (hud) hud.classList.add("hidden");
     if (controls) controls.classList.add("hidden");
+    if (shilaQuestion) shilaQuestion.classList.add("hidden");
+    if (shilaBlack) shilaBlack.classList.add("hidden");
     if (menu) menu.classList.remove("hidden");
 
     objects = [];
@@ -507,13 +569,9 @@
     drawPlayer();
   }
 
-  const startBtn = $("start-btn");
-  const restartBtn = $("restart-btn");
-  const homeBtn = $("home-btn");
-
-  if (startBtn) startBtn.addEventListener("click", startGame);
-  if (restartBtn) restartBtn.addEventListener("click", startGame);
-  if (homeBtn) homeBtn.addEventListener("click", goHome);
+  bindSimple($("start-btn"), startGame);
+  bindSimple($("restart-btn"), startGame);
+  bindSimple($("home-btn"), goHome);
 
   // ===== شروع اولیه =====
   function init() {

@@ -106,6 +106,8 @@ button {
   display: flex;
   gap: 10px;
   margin: 10px 0;
+  flex-wrap: wrap;
+  justify-content: center;
 }
 
 .difficulty button {
@@ -180,7 +182,7 @@ button:active {
   border: 2px solid rgba(255,255,255,.5);
   font-size: 28px;
   pointer-events: auto;
-  touch-action: none;
+  touch-action: manipulation;
   -webkit-user-select: none;
   user-select: none;
 }
@@ -208,7 +210,6 @@ button:active {
     width: 65px;
     height: 65px;
   }
-
   #hud {
     font-size: 15px;
   }
