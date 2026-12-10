@@ -261,22 +261,11 @@ button:active {
     height: 65px;
     font-size: 26px;
   }
-  #left-btn {
-    left: 20px;
-  }
-  #right-btn {
-    right: 20px;
-  }
-  #hud {
-    font-size: 15px;
-  }
-  .main-btn {
-    min-width: 180px;
-    font-size: 18px;
-  }
-  .secondary-btn {
-    min-width: 180px;
-  }
+  #left-btn { left: 20px; }
+  #right-btn { right: 20px; }
+  #hud { font-size: 15px; }
+  .main-btn { min-width: 180px; font-size: 18px; }
+  .secondary-btn { min-width: 180px; }
 }
 
 @media (max-height: 500px) {

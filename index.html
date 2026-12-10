@@ -43,9 +43,7 @@
   </div>
 
   <div id="shila-black" class="screen hidden">
-    <h1 class="shila-message">
-      شما به علت پیری زیاد حق بازی کردن ندارید!
-    </h1>
+    <h1 class="shila-message">شما به علت پیری زیاد حق بازی کردن ندارید!</h1>
   </div>
 
   <div id="loading" class="screen hidden">
@@ -72,9 +70,18 @@
   </div>
 </div>
 
-<audio id="music" src="assets/music.mp3" loop preload="auto" playsinline webkit-playsinline></audio>
-<audio id="coin-sound" src="assets/coin.mp3" preload="auto" playsinline webkit-playsinline></audio>
-<audio id="death-sound" src="assets/death.mp3" preload="auto" playsinline webkit-playsinline></audio>
+<audio id="music" loop preload="auto" playsinline webkit-playsinline>
+  <source src="assets/music.m4a" type="audio/mp4">
+  <source src="assets/music.mp3" type="audio/mpeg">
+</audio>
+<audio id="coin-sound" preload="auto" playsinline webkit-playsinline>
+  <source src="assets/coin.m4a" type="audio/mp4">
+  <source src="assets/coin.mp3" type="audio/mpeg">
+</audio>
+<audio id="death-sound" preload="auto" playsinline webkit-playsinline>
+  <source src="assets/death.m4a" type="audio/mp4">
+  <source src="assets/death.mp3" type="audio/mpeg">
+</audio>
 
 <script src="game.js"></script>
 </body>

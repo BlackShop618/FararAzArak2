@@ -1,11 +1,12 @@
 (function () {
   "use strict";
 
+  // ===== گرفتن المان‌ها =====
   const canvas = document.getElementById("game");
-  if (!canvas) return;
+  if (!canvas) { console.error("Canvas پیدا نشد!"); return; }
 
   const ctx = canvas.getContext("2d");
-  if (!ctx) return;
+  if (!ctx) { console.error("Canvas 2D پشتیبانی نمی‌شه!"); return; }
 
   const $ = id => document.getElementById(id);
 
@@ -32,6 +33,7 @@
   const coinSound = $("coin-sound");
   const deathSound = $("death-sound");
 
+  // ===== متغیرها =====
   let W = 0, H = 0;
   let running = false;
   let lane = 1;
@@ -78,8 +80,14 @@
     }
   }
 
-  // ===== آنلاک صداهای کوتاه (نه موسیقی) =====
-  function unlockShortSounds() {
+  // ===== آنلاک صدا داخل handler مستقیم =====
+  let audioUnlocked = false;
+
+  function unlockAudioNow() {
+    if (audioUnlocked) return;
+    audioUnlocked = true;
+
+    // صداهای کوتاه: play + pause داخل همین تابع (که از click میاد)
     [coinSound, deathSound].forEach(audio => {
       if (!audio) return;
       try {
@@ -92,8 +100,9 @@
             audio.currentTime = 0;
             audio.muted = false;
             console.log("✅ آنلاک شد:", audio.id);
-          }).catch(() => {
+          }).catch(err => {
             audio.muted = false;
+            console.warn("❌ آنلاک نشد:", audio.id, err.name);
           });
         } else {
           audio.pause();
@@ -106,18 +115,10 @@
     });
   }
 
-  // آنلاک اولیه روی اولین تعامل
-  let audioUnlocked = false;
-  function firstUnlock() {
-    if (audioUnlocked) return;
-    audioUnlocked = true;
-    unlockShortSounds();
-    console.log("✅ آنلاک اولیه صداهای کوتاه");
-  }
-
-  ["touchstart", "touchend", "click", "keydown", "pointerdown"].forEach(evt => {
-    document.addEventListener(evt, firstUnlock, { once: true, passive: true });
-  });
+  // آنلاک روی هر تعامل (نه فقط یک بار)
+  document.addEventListener("touchstart", unlockAudioNow, { passive: true });
+  document.addEventListener("click", unlockAudioNow, { passive: true });
+  document.addEventListener("keydown", unlockAudioNow, { passive: true });
 
   // ===== پخش امن صدا =====
   function safePlay(audio) {
@@ -130,21 +131,14 @@
         p.catch(err => {
           console.warn("خطای پخش:", audio.id, err.name);
           // اگه بلاک شد، دوباره آنلاک کن
-          audio.muted = true;
-          audio.play().then(() => {
-            audio.pause();
-            audio.currentTime = 0;
-            audio.muted = false;
-            audio.play().catch(() => {});
-          }).catch(() => {
-            audio.muted = false;
-          });
+          audioUnlocked = false;
+          unlockAudioNow();
         });
       }
     } catch (e) {}
   }
 
-  // انتخاب سختی
+  // ===== انتخاب سختی =====
   document.querySelectorAll(".difficulty button[data-level]").forEach(button => {
     button.addEventListener("click", () => {
       if (running) return;
@@ -172,6 +166,7 @@
   window.addEventListener("resize", resize);
   window.addEventListener("orientationchange", () => setTimeout(resize, 150));
 
+  // ===== جاده =====
   function roadWidth(y) { return W * (0.13 + y * 0.34); }
 
   function laneX(index, y) {
@@ -184,6 +179,7 @@
   function drawRoad() {
     ctx.fillStyle = "#b9a17c";
     ctx.fillRect(0, 0, W, H);
+
     ctx.fillStyle = "#826343";
     ctx.beginPath();
     ctx.moveTo(W / 2 - roadWidth(0), H * 0.28);
@@ -192,13 +188,16 @@
     ctx.lineTo(W / 2 - roadWidth(1), H);
     ctx.closePath();
     ctx.fill();
+
     ctx.strokeStyle = "rgba(255, 255, 255, 0.45)";
     ctx.lineWidth = Math.max(2, W * 0.004);
     ctx.lineCap = "round";
+
     ctx.beginPath();
     ctx.moveTo(laneX(0.5, 0), H * 0.28);
     ctx.lineTo(laneX(0.5, 1), H);
     ctx.stroke();
+
     ctx.beginPath();
     ctx.moveTo(laneX(1.5, 0), H * 0.28);
     ctx.lineTo(laneX(1.5, 1), H);
@@ -310,6 +309,7 @@
     if (running) animationId = requestAnimationFrame(update);
   }
 
+  // ===== کیبورد =====
   document.addEventListener("keydown", e => {
     if (e.key === "ArrowLeft") { e.preventDefault(); moveLeft(); }
     if (e.key === "ArrowRight") { e.preventDefault(); moveRight(); }
@@ -348,6 +348,7 @@
   bindButton($("left-btn"), moveLeft);
   bindButton($("right-btn"), moveRight);
 
+  // ===== جلوگیری از زوم =====
   try { document.addEventListener("gesturestart", e => e.preventDefault()); } catch (e) {}
   document.addEventListener("touchmove", e => {
     if (e.touches.length > 1) e.preventDefault();
@@ -420,8 +421,8 @@
 
   // ===== شروع بازی =====
   function startGame() {
-    // ⭐ اول صداهای کوتاه رو آنلاک کن (نه موسیقی)
-    unlockShortSounds();
+    // ⭐ مهم: آنلاک صداهای کوتاه داخل handler مستقیم
+    unlockAudioNow();
 
     running = false;
     if (animationId !== null) { cancelAnimationFrame(animationId); animationId = null; }
@@ -439,7 +440,7 @@
     ];
 
     Promise.all(loadPromises).then(() => {
-      // ⭐ موسیقی رو فقط اینجا پخش کن
+      // موسیقی داخل این بلاک پخش می‌شه
       if (music) {
         music.muted = false;
         music.currentTime = 0;
@@ -498,6 +499,7 @@
   bindSimple($("restart-btn"), startGame);
   bindSimple($("home-btn"), goHome);
 
+  // ===== شروع اولیه =====
   function init() {
     resize();
     drawRoad();
