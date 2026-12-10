@@ -1,10 +1,13 @@
-
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#17130e">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="format-detection" content="telephone=no">
   <title>فرار از اراک</title>
   <link rel="stylesheet" href="style.css">
 </head>
@@ -52,9 +55,9 @@
   </div>
 </div>
 
-<audio id="music" src="assets/music.mp3" loop preload="auto"></audio>
-<audio id="coin-sound" src="assets/coin.mp3" preload="auto"></audio>
-<audio id="death-sound" src="assets/death.mp3" preload="auto"></audio>
+<audio id="music" src="assets/music.mp3" loop preload="auto" playsinline webkit-playsinline></audio>
+<audio id="coin-sound" src="assets/coin.mp3" preload="auto" playsinline webkit-playsinline></audio>
+<audio id="death-sound" src="assets/death.mp3" preload="auto" playsinline webkit-playsinline></audio>
 
 <script src="game.js"></script>
 </body>

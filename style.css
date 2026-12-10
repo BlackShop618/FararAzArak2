@@ -1,20 +1,31 @@
-
 * {
   margin: 0;
   padding: 0;
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  position: fixed;
+  overscroll-behavior: none;
 }
 
 body {
   background: #17130e;
-  overflow: hidden;
   font-family: Tahoma, sans-serif;
   user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
 }
 
 #game-container {
-  position: relative;
+  position: fixed;
+  top: 0;
+  left: 0;
   width: 100vw;
   height: 100vh;
   height: 100dvh;
@@ -26,6 +37,7 @@ canvas {
   display: block;
   width: 100%;
   height: 100%;
+  touch-action: none;
 }
 
 .screen {
@@ -38,6 +50,8 @@ canvas {
   align-items: center;
   text-align: center;
   padding: 20px;
+  padding-top: calc(20px + env(safe-area-inset-top));
+  padding-bottom: calc(20px + env(safe-area-inset-bottom));
   color: white;
   background: rgba(0,0,0,.75);
 }
@@ -54,9 +68,13 @@ canvas {
 }
 
 #menu {
-  background:
-    linear-gradient(rgba(0,0,0,.45),rgba(0,0,0,.75)),
-    url("assets/menu.jpg") center/cover;
+  background-color: #17130e;
+  background-image:
+    linear-gradient(rgba(0,0,0,.45), rgba(0,0,0,.75)),
+    url("assets/menu.jpg");
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
 }
 
 h1 {
@@ -80,6 +98,8 @@ button {
   border: none;
   cursor: pointer;
   touch-action: manipulation;
+  -webkit-appearance: none;
+  appearance: none;
 }
 
 .difficulty {
@@ -127,7 +147,7 @@ button:active {
 
 #hud {
   position: absolute;
-  top: 20px;
+  top: calc(20px + env(safe-area-inset-top));
   left: 15px;
   right: 15px;
   display: flex;
@@ -141,7 +161,7 @@ button:active {
 
 #controls {
   position: absolute;
-  bottom: 25px;
+  bottom: calc(25px + env(safe-area-inset-bottom));
   left: 0;
   right: 0;
   z-index: 5;
@@ -160,6 +180,9 @@ button:active {
   border: 2px solid rgba(255,255,255,.5);
   font-size: 28px;
   pointer-events: auto;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 #controls button:active {
@@ -180,7 +203,7 @@ button:active {
   to { transform: rotate(360deg); }
 }
 
-@media(max-width:600px) {
+@media (max-width: 600px) {
   #controls button {
     width: 65px;
     height: 65px;
@@ -188,5 +211,16 @@ button:active {
 
   #hud {
     font-size: 15px;
+  }
+}
+
+@media (max-height: 500px) {
+  #controls {
+    bottom: calc(15px + env(safe-area-inset-bottom));
+  }
+  #controls button {
+    width: 55px;
+    height: 55px;
+    font-size: 22px;
   }
 }
