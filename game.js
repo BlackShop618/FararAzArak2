@@ -70,41 +70,88 @@
 
   if (bestText) bestText.textContent = best;
 
-  // ===== آنلاک صدا =====
+  // ===== آنلاک صدا (نسخه قوی برای iOS) =====
   let audioUnlocked = false;
+  let audioUnlockAttempts = 0;
 
   function unlockAudio() {
     if (audioUnlocked) return;
-    audioUnlocked = true;
+    audioUnlockAttempts++;
 
-    [music, coinSound, deathSound].forEach(audio => {
-      if (!audio) return;
+    // روی iOS، هر صدا باید جدا آنلاک بشه
+    let allPlayed = 0;
+    const audios = [music, coinSound, deathSound].filter(a => a);
+
+    if (audios.length === 0) {
+      audioUnlocked = true;
+      return;
+    }
+
+    audios.forEach(audio => {
       try {
         audio.load();
+        audio.muted = true;
         const p = audio.play();
+
         if (p && p.then) {
           p.then(() => {
             audio.pause();
             audio.currentTime = 0;
-          }).catch(() => {});
+            audio.muted = false;
+            allPlayed++;
+            if (allPlayed >= audios.length) {
+              audioUnlocked = true;
+              console.log("✅ صدا آنلاک شد");
+            }
+          }).catch(() => {
+            audio.muted = false;
+          });
         } else {
           audio.pause();
           audio.currentTime = 0;
+          audio.muted = false;
+          allPlayed++;
+          if (allPlayed >= audios.length) {
+            audioUnlocked = true;
+          }
         }
-      } catch (e) {}
+      } catch (e) {
+        audio.muted = false;
+      }
     });
+
+    // اگه تا ۳ بار آنلاک نشد، بی‌خیال شو
+    if (audioUnlockAttempts > 3) {
+      audioUnlocked = true;
+    }
   }
 
-  ["touchstart", "touchend", "click", "keydown"].forEach(evt => {
-    document.addEventListener(evt, unlockAudio, { once: true, passive: true });
+  // آنلاک روی هر تعامل (نه فقط یک بار!)
+  ["touchstart", "touchend", "click", "keydown", "pointerdown"].forEach(evt => {
+    document.addEventListener(evt, function onInteract() {
+      unlockAudio();
+      // وقتی آنلاک شد، listener رو حذف کن
+      if (audioUnlocked) {
+        ["touchstart", "touchend", "click", "keydown", "pointerdown"].forEach(e => {
+          document.removeEventListener(e, onInteract);
+        });
+      }
+    }, { passive: true });
   });
 
   function safePlay(audio) {
     if (!audio) return;
     try {
+      audio.muted = false;
       audio.currentTime = 0;
       const p = audio.play();
-      if (p && p.catch) p.catch(() => {});
+      if (p && p.catch) {
+        p.catch(() => {
+          // اگه بلاک شد، دوباره آنلاک کن
+          audioUnlocked = false;
+          unlockAudio();
+        });
+      }
     } catch (e) {}
   }
 
@@ -343,7 +390,7 @@
     if (e.key === "ArrowRight") { e.preventDefault(); moveRight(); }
   });
 
-  // ===== دکمه‌های لمسی با flag محافظ (سازگار با iOS) =====
+  // ===== دکمه‌های لمسی با flag محافظ =====
   function bindButton(btn, handler) {
     if (!btn) return;
 
@@ -361,27 +408,22 @@
     };
 
     const onPointerDown = e => {
-      // اگه همین الان touchstart اجرا شده، نادیده بگیر
       if (Date.now() - lastTouch < 500) return;
-      if (e.pointerType === "touch") return; // touchstart قبلاً اجرا شده
+      if (e.pointerType === "touch") return;
       e.preventDefault();
       handler();
     };
 
     const onClick = e => {
       e.preventDefault();
-      // اگه touch یا pointer قبلاً اجرا شده، نادیده بگیر
       if (Date.now() - lastTouch < 500) return;
       handler();
     };
 
-    // فقط برای دستگاه‌های لمسی touchstart
     if ("ontouchstart" in window) {
       btn.addEventListener("touchstart", onTouchStart, { passive: false });
     }
-    // pointerdown برای دستگاه‌های غیرلمسی
     btn.addEventListener("pointerdown", onPointerDown);
-    // click به عنوان fallback نهایی
     btn.addEventListener("click", onClick);
   }
 
@@ -448,43 +490,33 @@
   }
 
   // ===== دکمه شیلا =====
-  const shilaBtn = $("shila-btn");
-  const shilaYes = $("shila-yes");
-  const shilaNo = $("shila-no");
-
   function bindSimple(btn, handler) {
     if (!btn) return;
     let handled = false;
-    btn.addEventListener("click", e => {
+    const wrapped = e => {
       e.preventDefault();
       e.stopPropagation();
       if (handled) return;
       handled = true;
       handler();
       setTimeout(() => { handled = false; }, 400);
-    }, { passive: false });
-    btn.addEventListener("touchstart", e => {
-      e.preventDefault();
-      e.stopPropagation();
-      if (handled) return;
-      handled = true;
-      handler();
-      setTimeout(() => { handled = false; }, 400);
-    }, { passive: false });
+    };
+    btn.addEventListener("click", wrapped, { passive: false });
+    btn.addEventListener("touchstart", wrapped, { passive: false });
   }
 
-  bindSimple(shilaBtn, () => {
+  bindSimple($("shila-btn"), () => {
     if (running) return;
     if (menu) menu.classList.add("hidden");
     if (shilaQuestion) shilaQuestion.classList.remove("hidden");
   });
 
-  bindSimple(shilaYes, () => {
+  bindSimple($("shila-yes"), () => {
     if (shilaQuestion) shilaQuestion.classList.add("hidden");
     if (shilaBlack) shilaBlack.classList.remove("hidden");
   });
 
-  bindSimple(shilaNo, () => {
+  bindSimple($("shila-no"), () => {
     if (shilaQuestion) shilaQuestion.classList.add("hidden");
     if (menu) menu.classList.remove("hidden");
   });
@@ -512,17 +544,21 @@
     ];
 
     Promise.all(loadPromises).then(() => {
+      // موسیقی: داخل handler مستقیم کاربر
       if (music) {
+        music.muted = false;
         music.currentTime = 0;
         const playPromise = music.play();
         if (playPromise && playPromise.catch) {
           playPromise.catch(() => {
+            // iOS بلاک کرد: روی اولین تعامل بعدی دوباره تلاش کن
             const retry = () => {
+              music.muted = false;
               music.play().catch(() => {});
               document.removeEventListener("touchstart", retry);
               document.removeEventListener("click", retry);
             };
-            document.addEventListener("touchstart", retry, { once: true });
+            document.addEventListener("touchstart", retry, { once: true, passive: true });
             document.addEventListener("click", retry, { once: true });
           });
         }

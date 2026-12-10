@@ -53,7 +53,7 @@ canvas {
   padding-top: calc(20px + env(safe-area-inset-top));
   padding-bottom: calc(20px + env(safe-area-inset-bottom));
   color: white;
-  background: rgba(0,0,0,.75);
+  background: rgba(0, 0, 0, .75);
 }
 
 .hidden {
@@ -70,7 +70,7 @@ canvas {
 #menu {
   background-color: #17130e;
   background-image:
-    linear-gradient(rgba(0,0,0,.45), rgba(0,0,0,.75)),
+    linear-gradient(rgba(0, 0, 0, .45), rgba(0, 0, 0, .75)),
     url("assets/menu.jpg");
   background-size: cover;
   background-position: center;
@@ -92,6 +92,7 @@ p {
   margin: 8px 0;
 }
 
+/* ===== دکمه‌ها: پایه مشترک ===== */
 button {
   font-family: Tahoma, sans-serif;
   font-weight: bold;
@@ -100,6 +101,8 @@ button {
   touch-action: manipulation;
   -webkit-appearance: none;
   appearance: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .difficulty {
@@ -108,6 +111,7 @@ button {
   margin: 10px 0;
   flex-wrap: wrap;
   justify-content: center;
+  direction: rtl;
 }
 
 .difficulty button {
@@ -117,6 +121,8 @@ button {
   color: white;
   border: 2px solid #88704b;
   font-size: 16px;
+  min-width: 80px;
+  min-height: 44px; /* حداقل اندازه لمسی iOS */
 }
 
 .difficulty button.selected {
@@ -132,6 +138,8 @@ button {
   border-radius: 12px;
   font-size: 20px;
   margin-top: 12px;
+  min-width: 200px;
+  min-height: 50px;
 }
 
 .secondary-btn {
@@ -141,12 +149,43 @@ button {
   border-radius: 10px;
   margin-top: 12px;
   font-size: 16px;
+  min-width: 200px;
+  min-height: 48px;
 }
 
 button:active {
   transform: scale(.95);
 }
 
+/* ===== دکمه‌های شیلا ===== */
+.shila-buttons {
+  display: flex;
+  gap: 15px;
+  margin-top: 20px;
+  flex-wrap: wrap;
+  justify-content: center;
+  direction: rtl;
+}
+
+.shila-buttons .main-btn,
+.shila-buttons .secondary-btn {
+  margin-top: 0;
+  min-width: 120px;
+}
+
+#shila-black {
+  background: #000;
+}
+
+#shila-black .shila-message {
+  color: #fff;
+  font-size: clamp(22px, 6vw, 40px);
+  line-height: 1.8;
+  padding: 0 20px;
+  max-width: 600px;
+}
+
+/* ===== HUD ===== */
 #hud {
   position: absolute;
   top: calc(20px + env(safe-area-inset-top));
@@ -161,7 +200,9 @@ button:active {
   pointer-events: none;
 }
 
+/* ===== کنترل‌های لمسی: مهم ===== */
 #controls {
+  direction: ltr; /* مهم: چپ را چپ، راست را راست نگه می‌دارد */
   position: absolute;
   bottom: calc(25px + env(safe-area-inset-bottom));
   left: 0;
@@ -169,6 +210,7 @@ button:active {
   z-index: 5;
   display: flex;
   justify-content: space-between;
+  align-items: center;
   padding: 0 25px;
   pointer-events: none;
 }
@@ -178,19 +220,22 @@ button:active {
   height: 70px;
   border-radius: 50%;
   color: white;
-  background: rgba(0,0,0,.6);
-  border: 2px solid rgba(255,255,255,.5);
+  background: rgba(0, 0, 0, .6);
+  border: 2px solid rgba(255, 255, 255, .5);
   font-size: 28px;
   pointer-events: auto;
   touch-action: manipulation;
   -webkit-user-select: none;
   user-select: none;
+  -webkit-appearance: none;
+  appearance: none;
 }
 
 #controls button:active {
   background: #d89b35;
 }
 
+/* ===== Loader ===== */
 .loader {
   width: 55px;
   height: 55px;
@@ -205,13 +250,22 @@ button:active {
   to { transform: rotate(360deg); }
 }
 
+/* ===== ریسپانسیو ===== */
 @media (max-width: 600px) {
   #controls button {
     width: 65px;
     height: 65px;
+    font-size: 26px;
   }
   #hud {
     font-size: 15px;
+  }
+  .main-btn {
+    min-width: 180px;
+    font-size: 18px;
+  }
+  .secondary-btn {
+    min-width: 180px;
   }
 }
 

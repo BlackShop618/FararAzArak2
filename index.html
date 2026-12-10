@@ -35,15 +35,15 @@
   <div id="shila-question" class="screen hidden">
     <div class="menu-content">
       <h1>آیا شما شیلا هستید؟</h1>
-      <div class="difficulty">
+      <div class="shila-buttons">
         <button id="shila-yes" class="main-btn">بله</button>
         <button id="shila-no" class="secondary-btn">خیر</button>
       </div>
     </div>
   </div>
 
-  <div id="shila-black" class="screen hidden" style="background: #000;">
-    <h1 style="color: #fff; font-size: clamp(22px, 6vw, 40px); line-height: 1.6; padding: 0 20px;">
+  <div id="shila-black" class="screen hidden">
+    <h1 class="shila-message">
       شما به علت پیری زیاد حق بازی کردن ندارید!
     </h1>
   </div>
@@ -66,6 +66,7 @@
     <button id="home-btn" class="secondary-btn">بازگشت به منو</button>
   </div>
 
+  <!-- دکمه‌های کنترل: چپ اول، راست دوم. با direction:ltr در CSS -->
   <div id="controls" class="hidden">
     <button id="left-btn" aria-label="لاین چپ">◀</button>
     <button id="right-btn" aria-label="لاین راست">▶</button>
