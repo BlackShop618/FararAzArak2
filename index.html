@@ -1,0 +1,61 @@
+
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#17130e">
+  <title>فرار از اراک</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div id="game-container">
+  <canvas id="game"></canvas>
+
+  <div id="menu" class="screen">
+    <div class="menu-content">
+      <h1>فرار از اراک</h1>
+      <p>آماده‌ای برای فرار؟</p>
+
+      <div class="difficulty">
+        <button class="selected" data-level="easy">آسان</button>
+        <button data-level="normal">معمولی</button>
+        <button data-level="hard">سخت</button>
+      </div>
+
+      <button id="start-btn" class="main-btn">شروع بازی</button>
+    </div>
+  </div>
+
+  <div id="loading" class="screen hidden">
+    <h2>در حال آماده‌سازی...</h2>
+    <div class="loader"></div>
+  </div>
+
+  <div id="hud" class="hidden">
+    <div>🪙 سکه: <span id="score">0</span></div>
+    <div>🏆 رکورد: <span id="best">0</span></div>
+  </div>
+
+  <div id="game-over" class="screen hidden">
+    <h1>برو خدا پدرتو بیامرزه!</h1>
+    <p>بازی تموم شد!</p>
+    <p>سکه‌های تو: <span id="final-score">0</span></p>
+    <button id="restart-btn" class="main-btn">دوباره بازی کن</button>
+    <button id="home-btn" class="secondary-btn">بازگشت به منو</button>
+  </div>
+
+  <div id="controls" class="hidden">
+    <button id="left-btn" aria-label="لاین چپ">◀</button>
+    <button id="right-btn" aria-label="لاین راست">▶</button>
+  </div>
+</div>
+
+<audio id="music" src="assets/music.mp3" loop preload="auto"></audio>
+<audio id="coin-sound" src="assets/coin.mp3" preload="auto"></audio>
+<audio id="death-sound" src="assets/death.mp3" preload="auto"></audio>
+
+<script src="game.js"></script>
+</body>
+</html>
