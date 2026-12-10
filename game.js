@@ -1,7 +1,6 @@
 (function () {
   "use strict";
 
-  // ===== گرفتن المان‌ها با گارد =====
   const canvas = document.getElementById("game");
   if (!canvas) {
     console.error("Canvas #game پیدا نشد!");
@@ -72,7 +71,7 @@
 
   if (bestText) bestText.textContent = best;
 
-  // ===== آنلاک صدا (مخصوص iOS) =====
+  // ===== آنلاک صدا =====
   let audioUnlocked = false;
 
   function unlockAudio() {
@@ -123,7 +122,7 @@
     });
   }
 
-  // ===== resize با fallback =====
+  // ===== resize =====
   function resize() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
@@ -187,13 +186,17 @@
     ctx.stroke();
   }
 
+  // ===== رسم تصویر با fallback =====
   function drawImageOrFallback(img, x, y, w, h, color) {
-    if (img.complete && img.naturalWidth > 0) {
-      ctx.drawImage(img, x - w / 2, y - h, w, h);
-    } else {
-      ctx.fillStyle = color;
-      ctx.fillRect(x - w / 2, y - h, w, h);
+    if (img && img.complete && img.naturalWidth > 0) {
+      try {
+        ctx.drawImage(img, x - w / 2, y - h, w, h);
+        return;
+      } catch (e) {}
     }
+    // fallback: همیشه رسم کن
+    ctx.fillStyle = color;
+    ctx.fillRect(x - w / 2, y - h, w, h);
   }
 
   function drawPlayer() {
@@ -343,7 +346,7 @@
     if (e.key === "ArrowRight") { e.preventDefault(); moveRight(); }
   });
 
-  // ===== دکمه‌های لمسی: فقط click (مطمئن‌ترین) =====
+  // ===== دکمه‌های لمسی =====
   const leftBtn = $("left-btn");
   const rightBtn = $("right-btn");
 
@@ -381,6 +384,49 @@
     lastTouchEnd = now;
   }, { passive: false });
 
+  // ===== لود تصاویر با retry =====
+  function loadImageWithRetry(img, src, retries) {
+    return new Promise(resolve => {
+      let attempts = 0;
+      const maxAttempts = retries || 3;
+
+      const tryLoad = () => {
+        attempts++;
+
+        const onLoad = () => {
+          console.log("✅ تصویر لود شد:", src);
+          cleanup();
+          resolve(true);
+        };
+
+        const onError = () => {
+          console.warn("⚠️ تلاش", attempts, "برای لود:", src);
+          cleanup();
+          if (attempts < maxAttempts) {
+            setTimeout(tryLoad, 500);
+          } else {
+            console.error("❌ تصویر لود نشد:", src);
+            resolve(false);
+          }
+        };
+
+        const cleanup = () => {
+          img.removeEventListener("load", onLoad);
+          img.removeEventListener("error", onError);
+        };
+
+        img.addEventListener("load", onLoad, { once: true });
+        img.addEventListener("error", onError, { once: true });
+
+        // cache busting برای تلاش‌های بعدی
+        const separator = src.includes("?") ? "&" : "?";
+        img.src = attempts === 1 ? src : src + separator + "retry=" + attempts;
+      };
+
+      tryLoad();
+    });
+  }
+
   // ===== شروع بازی =====
   function startGame() {
     unlockAudio();
@@ -395,33 +441,17 @@
     if (gameOver) gameOver.classList.add("hidden");
     if (loading) loading.classList.remove("hidden");
 
-    const waitImages = () => {
-      return new Promise(resolve => {
-        let count = 0;
-        const total = 3;
-        let resolved = false;
-        const check = () => {
-          if (resolved) return;
-          count++;
-          if (count >= total) {
-            resolved = true;
-            resolve();
-          }
-        };
+    // لود همه تصاویر با retry
+    const loadPromises = [
+      loadImageWithRetry(character, "assets/character.png", 3),
+      loadImageWithRetry(obstacleImage, "assets/obstacle.png", 3),
+      loadImageWithRetry(coinImage, "assets/coin.png", 3)
+    ];
 
-        [character, obstacleImage, coinImage].forEach(img => {
-          if (img.complete && img.naturalWidth > 0) {
-            check();
-          } else {
-            img.addEventListener("load", check, { once: true });
-            img.addEventListener("error", check, { once: true });
-            setTimeout(check, 2500);
-          }
-        });
-      });
-    };
+    Promise.all(loadPromises).then(results => {
+      console.log("نتیجه لود تصاویر:", results);
 
-    waitImages().then(() => {
+      // پخش موسیقی
       if (music) {
         music.currentTime = 0;
         const playPromise = music.play();
@@ -485,7 +515,7 @@
   if (restartBtn) restartBtn.addEventListener("click", startGame);
   if (homeBtn) homeBtn.addEventListener("click", goHome);
 
-  // ===== شروع اولیه با اطمینان از لود DOM =====
+  // ===== شروع اولیه =====
   function init() {
     resize();
     drawRoad();
