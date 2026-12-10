@@ -92,7 +92,6 @@ p {
   margin: 8px 0;
 }
 
-/* ===== دکمه‌ها: پایه مشترک ===== */
 button {
   font-family: Tahoma, sans-serif;
   font-weight: bold;
@@ -122,7 +121,7 @@ button {
   border: 2px solid #88704b;
   font-size: 16px;
   min-width: 80px;
-  min-height: 44px; /* حداقل اندازه لمسی iOS */
+  min-height: 44px;
 }
 
 .difficulty button.selected {
@@ -157,7 +156,6 @@ button:active {
   transform: scale(.95);
 }
 
-/* ===== دکمه‌های شیلا ===== */
 .shila-buttons {
   display: flex;
   gap: 15px;
@@ -185,7 +183,6 @@ button:active {
   max-width: 600px;
 }
 
-/* ===== HUD ===== */
 #hud {
   position: absolute;
   top: calc(20px + env(safe-area-inset-top));
@@ -200,22 +197,21 @@ button:active {
   pointer-events: none;
 }
 
-/* ===== کنترل‌های لمسی: مهم ===== */
+/* ===== کنترل‌های لمسی: موقعیت‌دهی مطلق ===== */
 #controls {
-  direction: ltr; /* مهم: چپ را چپ، راست را راست نگه می‌دارد */
   position: absolute;
   bottom: calc(25px + env(safe-area-inset-bottom));
   left: 0;
   right: 0;
   z-index: 5;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 0 25px;
+  height: 70px;
   pointer-events: none;
+  direction: ltr;
 }
 
 #controls button {
+  position: absolute;
+  bottom: 0;
   width: 70px;
   height: 70px;
   border-radius: 50%;
@@ -231,11 +227,20 @@ button:active {
   appearance: none;
 }
 
+#left-btn {
+  left: 25px;
+  right: auto;
+}
+
+#right-btn {
+  right: 25px;
+  left: auto;
+}
+
 #controls button:active {
   background: #d89b35;
 }
 
-/* ===== Loader ===== */
 .loader {
   width: 55px;
   height: 55px;
@@ -250,12 +255,17 @@ button:active {
   to { transform: rotate(360deg); }
 }
 
-/* ===== ریسپانسیو ===== */
 @media (max-width: 600px) {
   #controls button {
     width: 65px;
     height: 65px;
     font-size: 26px;
+  }
+  #left-btn {
+    left: 20px;
+  }
+  #right-btn {
+    right: 20px;
   }
   #hud {
     font-size: 15px;
@@ -272,6 +282,7 @@ button:active {
 @media (max-height: 500px) {
   #controls {
     bottom: calc(15px + env(safe-area-inset-bottom));
+    height: 55px;
   }
   #controls button {
     width: 55px;

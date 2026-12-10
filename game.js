@@ -78,7 +78,6 @@
     if (audioUnlocked) return;
     audioUnlockAttempts++;
 
-    // روی iOS، هر صدا باید جدا آنلاک بشه
     let allPlayed = 0;
     const audios = [music, coinSound, deathSound].filter(a => a);
 
@@ -120,17 +119,14 @@
       }
     });
 
-    // اگه تا ۳ بار آنلاک نشد، بی‌خیال شو
     if (audioUnlockAttempts > 3) {
       audioUnlocked = true;
     }
   }
 
-  // آنلاک روی هر تعامل (نه فقط یک بار!)
   ["touchstart", "touchend", "click", "keydown", "pointerdown"].forEach(evt => {
     document.addEventListener(evt, function onInteract() {
       unlockAudio();
-      // وقتی آنلاک شد، listener رو حذف کن
       if (audioUnlocked) {
         ["touchstart", "touchend", "click", "keydown", "pointerdown"].forEach(e => {
           document.removeEventListener(e, onInteract);
@@ -147,7 +143,6 @@
       const p = audio.play();
       if (p && p.catch) {
         p.catch(() => {
-          // اگه بلاک شد، دوباره آنلاک کن
           audioUnlocked = false;
           unlockAudio();
         });
@@ -544,14 +539,12 @@
     ];
 
     Promise.all(loadPromises).then(() => {
-      // موسیقی: داخل handler مستقیم کاربر
       if (music) {
         music.muted = false;
         music.currentTime = 0;
         const playPromise = music.play();
         if (playPromise && playPromise.catch) {
           playPromise.catch(() => {
-            // iOS بلاک کرد: روی اولین تعامل بعدی دوباره تلاش کن
             const retry = () => {
               music.muted = false;
               music.play().catch(() => {});
