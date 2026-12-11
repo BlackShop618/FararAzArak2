@@ -1,12 +1,10 @@
 (function () {
   "use strict";
 
-  // ===== گرفتن المان‌ها =====
   const canvas = document.getElementById("game");
-  if (!canvas) { console.error("Canvas پیدا نشد!"); return; }
-
+  if (!canvas) return;
   const ctx = canvas.getContext("2d");
-  if (!ctx) { console.error("Canvas 2D پشتیبانی نمی‌شه!"); return; }
+  if (!ctx) return;
 
   const $ = id => document.getElementById(id);
 
@@ -33,7 +31,6 @@
   const coinSound = $("coin-sound");
   const deathSound = $("death-sound");
 
-  // ===== متغیرها =====
   let W = 0, H = 0;
   let running = false;
   let lane = 1;
@@ -50,93 +47,135 @@
   let difficulty = "easy";
   let previousObstacleLane = -1;
 
+  // ===== سطح‌بندی بهبودیافته =====
   const difficultySettings = {
-    easy: { speed: 0.16, spawn: 2.1, increase: 0.0005, maxSpeed: 0.35 },
-    normal: { speed: 0.23, spawn: 1.7, increase: 0.001, maxSpeed: 0.48 },
-    hard: { speed: 0.32, spawn: 1.3, increase: 0.0015, maxSpeed: 0.60 }
+    easy: {
+      speed: 0.14,        // شروع آرام‌تر
+      spawn: 2.4,         // فاصله بیشتر بین اشیا
+      increase: 0.0003,   // افزایش سرعت خیلی کند
+      maxSpeed: 0.30,     // سقف سرعت پایین
+      coinChance: 0.60,   // ۶۰٪ اشیا سکه باشن
+      obstacleChance: 0.40
+    },
+    normal: {
+      speed: 0.22,
+      spawn: 1.9,
+      increase: 0.0008,
+      maxSpeed: 0.45,
+      coinChance: 0.52,   // ۵۲٪ سکه
+      obstacleChance: 0.48
+    },
+    hard: {
+      speed: 0.34,
+      spawn: 1.4,
+      increase: 0.0012,
+      maxSpeed: 0.62,
+      coinChance: 0.45,   // ۴۵٪ سکه (ولی بازی سخت‌تره)
+      obstacleChance: 0.55
+    }
   };
 
   if (bestText) bestText.textContent = best;
 
   // ===== کنترل جهت =====
-  // اگه دکمه‌ها برعکس عمل می‌کنن، این رو true کن
   const FLIP_DIRECTION = false;
 
   function moveLeft() {
     if (!running) return;
-    if (FLIP_DIRECTION) {
-      if (lane < 2) lane++;
-    } else {
-      if (lane > 0) lane--;
-    }
+    if (FLIP_DIRECTION) { if (lane < 2) lane++; }
+    else { if (lane > 0) lane--; }
   }
 
   function moveRight() {
     if (!running) return;
-    if (FLIP_DIRECTION) {
-      if (lane > 0) lane--;
-    } else {
-      if (lane < 2) lane++;
+    if (FLIP_DIRECTION) { if (lane > 0) lane--; }
+    else { if (lane < 2) lane++; }
+  }
+
+  // ===== Web Audio API =====
+  let audioCtx = null;
+  let coinBuffer = null;
+  let deathBuffer = null;
+
+  function initWebAudio() {
+    if (audioCtx) return;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AC();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      console.log("✅ AudioContext:", audioCtx.state);
+
+      loadBuffer("assets/coin.m4a", "coin");
+      loadBuffer("assets/coin.mp3", "coin");
+      loadBuffer("assets/death.m4a", "death");
+      loadBuffer("assets/death.mp3", "death");
+    } catch (e) {
+      console.warn("Web Audio پشتیبانی نمی‌شه:", e);
     }
   }
 
-  // ===== آنلاک صدا داخل handler مستقیم =====
-  let audioUnlocked = false;
+  function loadBuffer(url, type) {
+    if (!audioCtx) return;
+    if (type === "coin" && coinBuffer) return;
+    if (type === "death" && deathBuffer) return;
 
-  function unlockAudioNow() {
-    if (audioUnlocked) return;
-    audioUnlocked = true;
-
-    // صداهای کوتاه: play + pause داخل همین تابع (که از click میاد)
-    [coinSound, deathSound].forEach(audio => {
-      if (!audio) return;
-      try {
-        audio.muted = true;
-        audio.load();
-        const p = audio.play();
-        if (p && p.then) {
-          p.then(() => {
-            audio.pause();
-            audio.currentTime = 0;
-            audio.muted = false;
-            console.log("✅ آنلاک شد:", audio.id);
-          }).catch(err => {
-            audio.muted = false;
-            console.warn("❌ آنلاک نشد:", audio.id, err.name);
-          });
-        } else {
-          audio.pause();
-          audio.currentTime = 0;
-          audio.muted = false;
-        }
-      } catch (e) {
-        audio.muted = false;
-      }
-    });
+    fetch(url)
+      .then(res => {
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        return res.arrayBuffer();
+      })
+      .then(data => audioCtx.decodeAudioData(data))
+      .then(buffer => {
+        if (type === "coin") coinBuffer = buffer;
+        if (type === "death") deathBuffer = buffer;
+        console.log("✅ بافر لود شد:", url);
+      })
+      .catch(err => {
+        console.warn("⚠️ بافر لود نشد:", url, err.message);
+      });
   }
 
-  // آنلاک روی هر تعامل (نه فقط یک بار)
-  document.addEventListener("touchstart", unlockAudioNow, { passive: true });
-  document.addEventListener("click", unlockAudioNow, { passive: true });
-  document.addEventListener("keydown", unlockAudioNow, { passive: true });
+  function playBuffer(buffer) {
+    if (!audioCtx || !buffer) return;
+    try {
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      const source = audioCtx.createBufferSource();
+      source.buffer = buffer;
+      source.connect(audioCtx.destination);
+      source.start(0);
+    } catch (e) {}
+  }
 
-  // ===== پخش امن صدا =====
+  function playCoinSound() {
+    if (coinBuffer) playBuffer(coinBuffer);
+    else safePlay(coinSound);
+  }
+
+  function playDeathSound() {
+    if (deathBuffer) playBuffer(deathBuffer);
+    else safePlay(deathSound);
+  }
+
   function safePlay(audio) {
     if (!audio) return;
     try {
       audio.muted = false;
       audio.currentTime = 0;
-      const p = audio.play();
-      if (p && p.catch) {
-        p.catch(err => {
-          console.warn("خطای پخش:", audio.id, err.name);
-          // اگه بلاک شد، دوباره آنلاک کن
-          audioUnlocked = false;
-          unlockAudioNow();
-        });
-      }
+      audio.play().catch(() => {});
     } catch (e) {}
   }
+
+  let audioUnlocked = false;
+  function firstUnlock() {
+    if (audioUnlocked) return;
+    audioUnlocked = true;
+    initWebAudio();
+    console.log("✅ آنلاک اولیه");
+  }
+
+  document.addEventListener("touchstart", firstUnlock, { passive: true });
+  document.addEventListener("click", firstUnlock, { passive: true });
+  document.addEventListener("keydown", firstUnlock, { passive: true });
 
   // ===== انتخاب سختی =====
   document.querySelectorAll(".difficulty button[data-level]").forEach(button => {
@@ -166,7 +205,6 @@
   window.addEventListener("resize", resize);
   window.addEventListener("orientationchange", () => setTimeout(resize, 150));
 
-  // ===== جاده =====
   function roadWidth(y) { return W * (0.13 + y * 0.34); }
 
   function laneX(index, y) {
@@ -179,7 +217,6 @@
   function drawRoad() {
     ctx.fillStyle = "#b9a17c";
     ctx.fillRect(0, 0, W, H);
-
     ctx.fillStyle = "#826343";
     ctx.beginPath();
     ctx.moveTo(W / 2 - roadWidth(0), H * 0.28);
@@ -188,16 +225,13 @@
     ctx.lineTo(W / 2 - roadWidth(1), H);
     ctx.closePath();
     ctx.fill();
-
     ctx.strokeStyle = "rgba(255, 255, 255, 0.45)";
     ctx.lineWidth = Math.max(2, W * 0.004);
     ctx.lineCap = "round";
-
     ctx.beginPath();
     ctx.moveTo(laneX(0.5, 0), H * 0.28);
     ctx.lineTo(laneX(0.5, 1), H);
     ctx.stroke();
-
     ctx.beginPath();
     ctx.moveTo(laneX(1.5, 0), H * 0.28);
     ctx.lineTo(laneX(1.5, 1), H);
@@ -225,17 +259,41 @@
     return Math.min(W * 0.18, 105) * scale;
   }
 
+  // ===== spawn هوشمند =====
   function spawnObject() {
+    const settings = difficultySettings[difficulty] || difficultySettings.easy;
     let objectLane = Math.floor(Math.random() * 3);
+
+    // جلوگیری از تکرار لاین مانع
     if (Math.random() < 0.75 && objectLane === previousObstacleLane) {
       objectLane = (objectLane + 1 + Math.floor(Math.random() * 2)) % 3;
     }
-    const type = Math.random() < 0.65 ? "obstacle" : "coin";
+
+    // احتمال سکه بر اساس سطح
+    const type = Math.random() < settings.coinChance ? "coin" : "obstacle";
+
+    // اگه سکه: مطمئن شو روی مانع نزدیک نیفته
     if (type === "coin") {
-      const tooClose = objects.some(obj => obj.lane === objectLane && obj.y < 0.15 && obj.type === "obstacle");
-      if (tooClose) objectLane = (objectLane + 1) % 3;
+      const tooClose = objects.some(
+        obj => obj.lane === objectLane && obj.y < 0.20 && obj.type === "obstacle"
+      );
+      if (tooClose) {
+        // لاین رو عوض کن
+        objectLane = (objectLane + 1) % 3;
+      }
     }
-    if (type === "obstacle") previousObstacleLane = objectLane;
+
+    // اگه مانع: مطمئن شو روی سکه نزدیک نیفته
+    if (type === "obstacle") {
+      const tooClose = objects.some(
+        obj => obj.lane === objectLane && obj.y < 0.20 && obj.type === "coin"
+      );
+      if (tooClose) {
+        objectLane = (objectLane + 1) % 3;
+      }
+      previousObstacleLane = objectLane;
+    }
+
     objects.push({ lane: objectLane, y: 0, type, collected: false });
   }
 
@@ -256,7 +314,7 @@
   function collectCoin() {
     score++;
     if (scoreText) scoreText.textContent = score;
-    safePlay(coinSound);
+    playCoinSound();
     if (score > best) {
       best = score;
       if (bestText) bestText.textContent = best;
@@ -276,7 +334,7 @@
     if (!running) return;
     running = false;
     if (music) music.pause();
-    safePlay(deathSound);
+    playDeathSound();
     if (finalScore) finalScore.textContent = score;
     if (hud) hud.classList.add("hidden");
     if (controls) controls.classList.add("hidden");
@@ -288,56 +346,60 @@
     if (!running) return;
     const delta = Math.min((timestamp - lastTime) / 1000 || 0, 0.05);
     lastTime = timestamp;
+
     drawRoad();
+
     const settings = difficultySettings[difficulty] || difficultySettings.easy;
     speed = Math.min(settings.speed + score * settings.increase, settings.maxSpeed);
+
     spawnTimer += delta;
-    if (spawnTimer >= settings.spawn) { spawnObject(); spawnTimer = 0; }
+    if (spawnTimer >= settings.spawn) {
+      spawnObject();
+      spawnTimer = 0;
+    }
+
     objects.forEach(obj => {
       const speedMultiplier = obj.y > 0.95 ? 2.5 : 1.0;
       obj.y += speed * delta * 0.72 * speedMultiplier;
       checkCollision(obj);
     });
+
     objects = objects.filter(obj => {
       if (obj.collected) return false;
       const screenY = H * (0.28 + obj.y * 0.72);
       const size = getObjectSize(obj.y);
       return (screenY - size) < H + 100;
     });
+
     drawObjects();
     drawPlayer();
+
     if (running) animationId = requestAnimationFrame(update);
   }
 
-  // ===== کیبورد =====
   document.addEventListener("keydown", e => {
     if (e.key === "ArrowLeft") { e.preventDefault(); moveLeft(); }
     if (e.key === "ArrowRight") { e.preventDefault(); moveRight(); }
   });
 
-  // ===== دکمه‌های لمسی =====
   function bindButton(btn, handler) {
     if (!btn) return;
     let lastTouch = 0;
     let touchHandled = false;
-
     btn.addEventListener("touchstart", e => {
-      e.preventDefault();
-      e.stopPropagation();
+      e.preventDefault(); e.stopPropagation();
       if (touchHandled) return;
       touchHandled = true;
       lastTouch = Date.now();
       handler();
       setTimeout(() => { touchHandled = false; }, 300);
     }, { passive: false });
-
     btn.addEventListener("pointerdown", e => {
       if (Date.now() - lastTouch < 400) return;
       if (e.pointerType === "touch") return;
       e.preventDefault();
       handler();
     });
-
     btn.addEventListener("click", e => {
       e.preventDefault();
       if (Date.now() - lastTouch < 400) return;
@@ -348,7 +410,6 @@
   bindButton($("left-btn"), moveLeft);
   bindButton($("right-btn"), moveRight);
 
-  // ===== جلوگیری از زوم =====
   try { document.addEventListener("gesturestart", e => e.preventDefault()); } catch (e) {}
   document.addEventListener("touchmove", e => {
     if (e.touches.length > 1) e.preventDefault();
@@ -361,7 +422,6 @@
     lastTouchEnd = now;
   }, { passive: false });
 
-  // ===== لود تصاویر =====
   function loadImageWithRetry(img, src, retries) {
     return new Promise(resolve => {
       let attempts = 0;
@@ -387,13 +447,11 @@
     });
   }
 
-  // ===== دکمه شیلا =====
   function bindSimple(btn, handler) {
     if (!btn) return;
     let handled = false;
     const wrapped = e => {
-      e.preventDefault();
-      e.stopPropagation();
+      e.preventDefault(); e.stopPropagation();
       if (handled) return;
       handled = true;
       handler();
@@ -419,10 +477,9 @@
     if (menu) menu.classList.remove("hidden");
   });
 
-  // ===== شروع بازی =====
   function startGame() {
-    // ⭐ مهم: آنلاک صداهای کوتاه داخل handler مستقیم
-    unlockAudioNow();
+    initWebAudio();
+    if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
 
     running = false;
     if (animationId !== null) { cancelAnimationFrame(animationId); animationId = null; }
@@ -440,7 +497,6 @@
     ];
 
     Promise.all(loadPromises).then(() => {
-      // موسیقی داخل این بلاک پخش می‌شه
       if (music) {
         music.muted = false;
         music.currentTime = 0;
@@ -499,7 +555,6 @@
   bindSimple($("restart-btn"), startGame);
   bindSimple($("home-btn"), goHome);
 
-  // ===== شروع اولیه =====
   function init() {
     resize();
     drawRoad();
