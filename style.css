@@ -77,6 +77,10 @@ canvas {
   background-repeat: no-repeat;
 }
 
+#name-screen {
+  background: linear-gradient(135deg, #1a1612, #2a2218);
+}
+
 h1 {
   color: #f5c36a;
   font-size: clamp(30px, 7vw, 60px);
@@ -90,6 +94,39 @@ h2 {
 p {
   font-size: 18px;
   margin: 8px 0;
+}
+
+p.example {
+  font-size: 15px;
+  color: #aaa;
+  margin-top: -10px;
+}
+
+/* ===== ورودی نام ===== */
+#name-input {
+  width: 80%;
+  max-width: 320px;
+  padding: 14px 18px;
+  border-radius: 10px;
+  border: 2px solid #88704b;
+  background: #2a2218;
+  color: white;
+  font-size: 20px;
+  font-family: Tahoma, sans-serif;
+  text-align: center;
+  outline: none;
+  direction: rtl;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+#name-input:focus {
+  border-color: #f5c36a;
+  box-shadow: 0 0 0 3px rgba(245, 195, 106, 0.2);
+}
+
+#name-input::placeholder {
+  color: #777;
 }
 
 button {
@@ -183,6 +220,7 @@ button:active {
   max-width: 600px;
 }
 
+/* ===== HUD ===== */
 #hud {
   position: absolute;
   top: calc(20px + env(safe-area-inset-top));
@@ -190,14 +228,21 @@ button:active {
   right: 15px;
   display: flex;
   justify-content: space-between;
+  align-items: center;
   color: white;
-  font-size: 18px;
+  font-size: 16px;
   font-weight: bold;
   text-shadow: 2px 2px 5px black;
   pointer-events: none;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
-/* ===== کنترل‌های لمسی: موقعیت‌دهی مطلق ===== */
+#hud > div {
+  flex-shrink: 0;
+}
+
+/* ===== کنترل‌ها ===== */
 #controls {
   position: absolute;
   bottom: calc(25px + env(safe-area-inset-bottom));
@@ -263,7 +308,7 @@ button:active {
   }
   #left-btn { left: 20px; }
   #right-btn { right: 20px; }
-  #hud { font-size: 15px; }
+  #hud { font-size: 13px; }
   .main-btn { min-width: 180px; font-size: 18px; }
   .secondary-btn { min-width: 180px; }
 }

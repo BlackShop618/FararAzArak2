@@ -16,7 +16,24 @@
 <div id="game-container">
   <canvas id="game"></canvas>
 
-  <div id="menu" class="screen">
+  <!-- صفحه ورود نام -->
+  <div id="name-screen" class="screen">
+    <div class="menu-content">
+      <h1>نام شما چیست؟</h1>
+      <p>نام کوچک خود را وارد کنید</p>
+      <p class="example">مانند: جواد</p>
+      <input id="name-input" type="text" maxlength="20" placeholder="نام شما..." autocomplete="off" />
+      <button id="name-submit" class="main-btn">تایید</button>
+    </div>
+  </div>
+
+  <!-- صفحه پیام پیری -->
+  <div id="shila-black" class="screen hidden">
+    <h1 class="shila-message">شما به علت پیری زیاد حق بازی کردن ندارید!</h1>
+  </div>
+
+  <!-- منوی اصلی -->
+  <div id="menu" class="screen hidden">
     <div class="menu-content">
       <h1>فرار از اراک</h1>
       <p>آماده‌ای برای فرار؟</p>
@@ -28,42 +45,33 @@
       </div>
 
       <button id="start-btn" class="main-btn">شروع بازی</button>
-      <button id="shila-btn" class="secondary-btn">آیا شما شیلا هستید؟</button>
     </div>
   </div>
 
-  <div id="shila-question" class="screen hidden">
-    <div class="menu-content">
-      <h1>آیا شما شیلا هستید؟</h1>
-      <div class="shila-buttons">
-        <button id="shila-yes" class="main-btn">بله</button>
-        <button id="shila-no" class="secondary-btn">خیر</button>
-      </div>
-    </div>
-  </div>
-
-  <div id="shila-black" class="screen hidden">
-    <h1 class="shila-message">شما به علت پیری زیاد حق بازی کردن ندارید!</h1>
-  </div>
-
+  <!-- لودینگ -->
   <div id="loading" class="screen hidden">
     <h2>در حال آماده‌سازی...</h2>
     <div class="loader"></div>
   </div>
 
+  <!-- HUD -->
   <div id="hud" class="hidden">
     <div>🪙 سکه: <span id="score">0</span></div>
+    <div>📏 مسافت: <span id="distance">0</span> متر</div>
     <div>🏆 رکورد: <span id="best">0</span></div>
   </div>
 
+  <!-- پایان بازی -->
   <div id="game-over" class="screen hidden">
     <h1>برو خدا پدرتو بیامرزه!</h1>
     <p>بازی تموم شد!</p>
     <p>سکه‌های تو: <span id="final-score">0</span></p>
+    <p>مسافت: <span id="final-distance">0</span> متر</p>
     <button id="restart-btn" class="main-btn">دوباره بازی کن</button>
     <button id="home-btn" class="secondary-btn">بازگشت به منو</button>
   </div>
 
+  <!-- کنترل‌ها -->
   <div id="controls" class="hidden">
     <button id="left-btn" aria-label="لاین چپ">◀</button>
     <button id="right-btn" aria-label="لاین راست">▶</button>
