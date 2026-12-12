@@ -3,7 +3,7 @@
 
   const canvas = document.getElementById("game");
   if (!canvas) return;
-  const ctx = canvas.getContext("2d");
+  const ctx = canvas.getContext("2d", { alpha: false });
   if (!ctx) return;
 
   const $ = id => document.getElementById(id);
@@ -57,33 +57,23 @@
   let animationId = null;
   let difficulty = "easy";
   let previousObstacleLane = -1;
+  let lastDrawTime = 0;
+  let frameCount = 0;
+  let actualFPS = 60;
+  let fpsUpdateTime = 0;
+
+  // ===== کاهش کیفیت روی موبایل =====
+  const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
+    (navigator.maxTouchPoints && navigator.maxTouchPoints > 1);
 
   // ===== نام‌های ممنوع =====
   const BANNED_NAMES = ["شیلا", "فاطمه", "زهرا", "علی"];
 
   // ===== سطح‌بندی =====
   const difficultySettings = {
-    easy: {
-      speed: 0.14,
-      spawn: 2.4,
-      increase: 0.0003,
-      maxSpeed: 0.30,
-      coinChance: 0.60
-    },
-    normal: {
-      speed: 0.22,
-      spawn: 1.9,
-      increase: 0.0008,
-      maxSpeed: 0.45,
-      coinChance: 0.52
-    },
-    hard: {
-      speed: 0.34,
-      spawn: 1.4,
-      increase: 0.0012,
-      maxSpeed: 0.62,
-      coinChance: 0.45
-    }
+    easy: { speed: 0.14, spawn: 2.4, increase: 0.0003, maxSpeed: 0.30, coinChance: 0.60 },
+    normal: { speed: 0.22, spawn: 1.9, increase: 0.0008, maxSpeed: 0.45, coinChance: 0.52 },
+    hard: { speed: 0.34, spawn: 1.4, increase: 0.0012, maxSpeed: 0.62, coinChance: 0.45 }
   };
 
   if (bestText) bestText.textContent = best;
@@ -103,7 +93,7 @@
     else { if (lane < 2) lane++; }
   }
 
-  // ===== Web Audio API =====
+  // ===== Web Audio =====
   let audioCtx = null;
   let coinBuffer = null;
   let deathBuffer = null;
@@ -114,7 +104,6 @@
       const AC = window.AudioContext || window.webkitAudioContext;
       audioCtx = new AC();
       if (audioCtx.state === "suspended") audioCtx.resume();
-
       loadBuffer("assets/coin.m4a", "coin");
       loadBuffer("assets/coin.mp3", "coin");
       loadBuffer("assets/death.m4a", "death");
@@ -126,12 +115,8 @@
     if (!audioCtx) return;
     if (type === "coin" && coinBuffer) return;
     if (type === "death" && deathBuffer) return;
-
     fetch(url)
-      .then(res => {
-        if (!res.ok) throw new Error("HTTP " + res.status);
-        return res.arrayBuffer();
-      })
+      .then(res => { if (!res.ok) throw new Error("404"); return res.arrayBuffer(); })
       .then(data => audioCtx.decodeAudioData(data))
       .then(buffer => {
         if (type === "coin") coinBuffer = buffer;
@@ -163,11 +148,7 @@
 
   function safePlay(audio) {
     if (!audio) return;
-    try {
-      audio.muted = false;
-      audio.currentTime = 0;
-      audio.play().catch(() => {});
-    } catch (e) {}
+    try { audio.currentTime = 0; audio.play().catch(() => {}); } catch (e) {}
   }
 
   let audioUnlocked = false;
@@ -176,7 +157,6 @@
     audioUnlocked = true;
     initWebAudio();
   }
-
   document.addEventListener("touchstart", firstUnlock, { passive: true });
   document.addEventListener("click", firstUnlock, { passive: true });
   document.addEventListener("keydown", firstUnlock, { passive: true });
@@ -191,16 +171,24 @@
     });
   });
 
-  // ===== resize =====
+  // ===== resize با کاهش کیفیت موبایل =====
   function resize() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const rawDpr = window.devicePixelRatio || 1;
+    // روی موبایل حداکثر 1.5، روی دسکتاپ 2
+    const maxDpr = isMobile ? 1.5 : 2;
+    const dpr = Math.min(rawDpr, maxDpr);
+
     W = window.innerWidth || document.documentElement.clientWidth || 800;
     H = window.innerHeight || document.documentElement.clientHeight || 600;
-    canvas.width = W * dpr;
-    canvas.height = H * dpr;
+
+    canvas.width = Math.floor(W * dpr);
+    canvas.height = Math.floor(H * dpr);
     canvas.style.width = W + "px";
     canvas.style.height = H + "px";
+
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.imageSmoothingEnabled = true;
+
     drawRoad();
     drawObjects();
     drawPlayer();
@@ -209,6 +197,7 @@
   window.addEventListener("resize", resize);
   window.addEventListener("orientationchange", () => setTimeout(resize, 150));
 
+  // ===== جاده =====
   function roadWidth(y) { return W * (0.13 + y * 0.34); }
 
   function laneX(index, y) {
@@ -218,28 +207,58 @@
     return left + laneWidth * (index + 0.5);
   }
 
+  // ===== رسم جاده بهینه (کش شده) =====
+  let roadCache = null;
+  let roadCacheKey = "";
+
   function drawRoad() {
-    ctx.fillStyle = "#b9a17c";
-    ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = "#826343";
-    ctx.beginPath();
-    ctx.moveTo(W / 2 - roadWidth(0), H * 0.28);
-    ctx.lineTo(W / 2 + roadWidth(0), H * 0.28);
-    ctx.lineTo(W / 2 + roadWidth(1), H);
-    ctx.lineTo(W / 2 - roadWidth(1), H);
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.45)";
-    ctx.lineWidth = Math.max(2, W * 0.004);
-    ctx.lineCap = "round";
-    ctx.beginPath();
-    ctx.moveTo(laneX(0.5, 0), H * 0.28);
-    ctx.lineTo(laneX(0.5, 1), H);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(laneX(1.5, 0), H * 0.28);
-    ctx.lineTo(laneX(1.5, 1), H);
-    ctx.stroke();
+    const key = W + "x" + H + "x" + Math.floor(difficulty === "hard" ? 1 : 0);
+    
+    // کش جاده
+    if (roadCache && roadCacheKey === key) {
+      ctx.drawImage(roadCache, 0, 0, W, H);
+      return;
+    }
+
+    // ساخت کش
+    const offCanvas = document.createElement("canvas");
+    const dpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2);
+    offCanvas.width = Math.floor(W * dpr);
+    offCanvas.height = Math.floor(H * dpr);
+    const octx = offCanvas.getContext("2d");
+    octx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    // پس‌زمینه
+    octx.fillStyle = "#b9a17c";
+    octx.fillRect(0, 0, W, H);
+
+    // جاده
+    octx.fillStyle = "#826343";
+    octx.beginPath();
+    octx.moveTo(W / 2 - roadWidth(0), H * 0.28);
+    octx.lineTo(W / 2 + roadWidth(0), H * 0.28);
+    octx.lineTo(W / 2 + roadWidth(1), H);
+    octx.lineTo(W / 2 - roadWidth(1), H);
+    octx.closePath();
+    octx.fill();
+
+    // خطوط
+    octx.strokeStyle = "rgba(255, 255, 255, 0.45)";
+    octx.lineWidth = Math.max(2, W * 0.004);
+    octx.lineCap = "round";
+    octx.beginPath();
+    octx.moveTo(laneX(0.5, 0), H * 0.28);
+    octx.lineTo(laneX(0.5, 1), H);
+    octx.stroke();
+    octx.beginPath();
+    octx.moveTo(laneX(1.5, 0), H * 0.28);
+    octx.lineTo(laneX(1.5, 1), H);
+    octx.stroke();
+
+    roadCache = offCanvas;
+    roadCacheKey = key;
+
+    ctx.drawImage(roadCache, 0, 0, W, H);
   }
 
   function drawImageOrFallback(img, x, y, w, h, color) {
@@ -292,17 +311,18 @@
   }
 
   function drawObjects() {
-    objects.forEach(obj => {
+    for (let i = 0; i < objects.length; i++) {
+      const obj = objects[i];
       const x = laneX(obj.lane, obj.y);
       const y = H * (0.28 + obj.y * 0.72);
       const size = getObjectSize(obj.y);
-      if (y - size > H + 50) return;
+      if (y - size > H + 50) continue;
       if (obj.type === "coin") {
         drawImageOrFallback(coinImage, x, y, size * 0.75, size * 0.75, "#ffcf35");
       } else {
         drawImageOrFallback(obstacleImage, x, y, size, size, "#393939");
       }
-    });
+    }
   }
 
   function collectCoin() {
@@ -338,46 +358,69 @@
   }
 
   function updateDistance() {
-    if (distanceText) {
-      distanceText.textContent = Math.floor(distance);
-    }
+    if (distanceText) distanceText.textContent = Math.floor(distance);
   }
 
+  // ===== حلقه اصلی بهینه =====
   function update(timestamp) {
     if (!running) return;
+
+    // محاسبه FPS
+    frameCount++;
+    if (timestamp - fpsUpdateTime >= 1000) {
+      actualFPS = frameCount;
+      frameCount = 0;
+      fpsUpdateTime = timestamp;
+    }
+
     const delta = Math.min((timestamp - lastTime) / 1000 || 0, 0.05);
     lastTime = timestamp;
 
+    // رسم جاده (از کش)
     drawRoad();
 
     const settings = difficultySettings[difficulty] || difficultySettings.easy;
     speed = Math.min(settings.speed + score * settings.increase, settings.maxSpeed);
 
-    // ===== افزایش مسافت (خیلی آرام) =====
+    // افزایش مسافت
     distance += speed * delta * 12;
 
+    // spawn
     spawnTimer += delta;
     if (spawnTimer >= settings.spawn) {
       spawnObject();
       spawnTimer = 0;
     }
 
-    objects.forEach(obj => {
+    // حرکت اشیا + collision
+    for (let i = 0; i < objects.length; i++) {
+      const obj = objects[i];
       const speedMultiplier = obj.y > 0.95 ? 2.5 : 1.0;
       obj.y += speed * delta * 0.72 * speedMultiplier;
       checkCollision(obj);
-    });
+    }
 
-    objects = objects.filter(obj => {
-      if (obj.collected) return false;
+    // حذف اشیا (بدون filter برای بهینه‌سازی)
+    let writeIdx = 0;
+    for (let i = 0; i < objects.length; i++) {
+      const obj = objects[i];
+      if (obj.collected) continue;
       const screenY = H * (0.28 + obj.y * 0.72);
       const size = getObjectSize(obj.y);
-      return (screenY - size) < H + 100;
-    });
+      if ((screenY - size) < H + 100) {
+        objects[writeIdx++] = obj;
+      }
+    }
+    objects.length = writeIdx;
 
+    // رسم
     drawObjects();
     drawPlayer();
-    updateDistance();
+
+    // مسافت (فقط هر ۱۰ فریم برای کاهش load)
+    if (frameCount % 10 === 0) {
+      updateDistance();
+    }
 
     if (running) animationId = requestAnimationFrame(update);
   }
@@ -473,23 +516,16 @@
     return BANNED_NAMES.includes(clean);
   }
 
-  // ===== ارسال نام =====
   function submitName() {
     if (!nameInput) return;
     const name = (nameInput.value || "").trim();
-    if (!name) {
-      nameInput.focus();
-      return;
-    }
-
+    if (!name) { nameInput.focus(); return; }
     playerName = name;
-
     if (checkName(name)) {
       if (nameScreen) nameScreen.classList.add("hidden");
       if (shilaBlack) shilaBlack.classList.remove("hidden");
       return;
     }
-
     if (nameScreen) nameScreen.classList.add("hidden");
     if (menu) menu.classList.remove("hidden");
   }
@@ -498,10 +534,7 @@
 
   if (nameInput) {
     nameInput.addEventListener("keydown", e => {
-      if (e.key === "Enter") {
-        e.preventDefault();
-        submitName();
-      }
+      if (e.key === "Enter") { e.preventDefault(); submitName(); }
     });
   }
 
@@ -525,13 +558,11 @@
 
     Promise.all(loadPromises).then(() => {
       if (music) {
-        music.muted = false;
         music.currentTime = 0;
         const playPromise = music.play();
         if (playPromise && playPromise.catch) {
           playPromise.catch(() => {
             const retry = () => {
-              music.muted = false;
               music.play().catch(() => {});
               document.removeEventListener("touchstart", retry);
               document.removeEventListener("click", retry);
@@ -559,12 +590,13 @@
         if (distanceText) distanceText.textContent = "0";
         running = true;
         lastTime = performance.now();
+        fpsUpdateTime = lastTime;
+        frameCount = 0;
         animationId = requestAnimationFrame(update);
       }, 300);
     });
   }
 
-  // ===== بازگشت به منو =====
   function goHome() {
     running = false;
     if (music) music.pause();
@@ -582,12 +614,11 @@
   bindSimple($("restart-btn"), startGame);
   bindSimple($("home-btn"), goHome);
 
-  // ===== شروع اولیه =====
   function init() {
     resize();
     drawRoad();
     drawPlayer();
-    console.log("✅ بازی لود شد");
+    console.log("✅ بازی لود شد - Mobile:", isMobile, "- DPR:", window.devicePixelRatio);
   }
 
   if (document.readyState === "loading") {
