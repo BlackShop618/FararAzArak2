@@ -57,9 +57,7 @@
   let animationId = null;
   let difficulty = "easy";
   let previousObstacleLane = -1;
-  let lastDrawTime = 0;
   let frameCount = 0;
-  let actualFPS = 60;
   let fpsUpdateTime = 0;
 
   // ===== کاهش کیفیت روی موبایل =====
@@ -78,6 +76,26 @@
 
   if (bestText) bestText.textContent = best;
 
+  // ===== مدیریت صفحه نام برای موبایل =====
+  function showNameScreen() {
+    if (!nameScreen) return;
+    nameScreen.classList.remove("hidden");
+    document.body.classList.add("name-active");
+    setTimeout(() => {
+      if (nameInput) {
+        nameInput.focus();
+        nameInput.click();
+      }
+    }, 300);
+  }
+
+  function hideNameScreen() {
+    if (!nameScreen) return;
+    nameScreen.classList.add("hidden");
+    document.body.classList.remove("name-active");
+    if (nameInput) nameInput.blur();
+  }
+
   // ===== کنترل جهت =====
   const FLIP_DIRECTION = false;
 
@@ -93,7 +111,7 @@
     else { if (lane < 2) lane++; }
   }
 
-  // ===== Web Audio =====
+  // ===== Web Audio API =====
   let audioCtx = null;
   let coinBuffer = null;
   let deathBuffer = null;
@@ -171,10 +189,9 @@
     });
   });
 
-  // ===== resize با کاهش کیفیت موبایل =====
+  // ===== resize =====
   function resize() {
     const rawDpr = window.devicePixelRatio || 1;
-    // روی موبایل حداکثر 1.5، روی دسکتاپ 2
     const maxDpr = isMobile ? 1.5 : 2;
     const dpr = Math.min(rawDpr, maxDpr);
 
@@ -207,20 +224,17 @@
     return left + laneWidth * (index + 0.5);
   }
 
-  // ===== رسم جاده بهینه (کش شده) =====
+  // ===== کش جاده =====
   let roadCache = null;
   let roadCacheKey = "";
 
   function drawRoad() {
-    const key = W + "x" + H + "x" + Math.floor(difficulty === "hard" ? 1 : 0);
-    
-    // کش جاده
+    const key = W + "x" + H;
     if (roadCache && roadCacheKey === key) {
       ctx.drawImage(roadCache, 0, 0, W, H);
       return;
     }
 
-    // ساخت کش
     const offCanvas = document.createElement("canvas");
     const dpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2);
     offCanvas.width = Math.floor(W * dpr);
@@ -228,11 +242,9 @@
     const octx = offCanvas.getContext("2d");
     octx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    // پس‌زمینه
     octx.fillStyle = "#b9a17c";
     octx.fillRect(0, 0, W, H);
 
-    // جاده
     octx.fillStyle = "#826343";
     octx.beginPath();
     octx.moveTo(W / 2 - roadWidth(0), H * 0.28);
@@ -242,7 +254,6 @@
     octx.closePath();
     octx.fill();
 
-    // خطوط
     octx.strokeStyle = "rgba(255, 255, 255, 0.45)";
     octx.lineWidth = Math.max(2, W * 0.004);
     octx.lineCap = "round";
@@ -361,14 +372,11 @@
     if (distanceText) distanceText.textContent = Math.floor(distance);
   }
 
-  // ===== حلقه اصلی بهینه =====
   function update(timestamp) {
     if (!running) return;
 
-    // محاسبه FPS
     frameCount++;
     if (timestamp - fpsUpdateTime >= 1000) {
-      actualFPS = frameCount;
       frameCount = 0;
       fpsUpdateTime = timestamp;
     }
@@ -376,23 +384,19 @@
     const delta = Math.min((timestamp - lastTime) / 1000 || 0, 0.05);
     lastTime = timestamp;
 
-    // رسم جاده (از کش)
     drawRoad();
 
     const settings = difficultySettings[difficulty] || difficultySettings.easy;
     speed = Math.min(settings.speed + score * settings.increase, settings.maxSpeed);
 
-    // افزایش مسافت
     distance += speed * delta * 12;
 
-    // spawn
     spawnTimer += delta;
     if (spawnTimer >= settings.spawn) {
       spawnObject();
       spawnTimer = 0;
     }
 
-    // حرکت اشیا + collision
     for (let i = 0; i < objects.length; i++) {
       const obj = objects[i];
       const speedMultiplier = obj.y > 0.95 ? 2.5 : 1.0;
@@ -400,7 +404,6 @@
       checkCollision(obj);
     }
 
-    // حذف اشیا (بدون filter برای بهینه‌سازی)
     let writeIdx = 0;
     for (let i = 0; i < objects.length; i++) {
       const obj = objects[i];
@@ -413,11 +416,9 @@
     }
     objects.length = writeIdx;
 
-    // رسم
     drawObjects();
     drawPlayer();
 
-    // مسافت (فقط هر ۱۰ فریم برای کاهش load)
     if (frameCount % 10 === 0) {
       updateDistance();
     }
@@ -516,17 +517,23 @@
     return BANNED_NAMES.includes(clean);
   }
 
+  // ===== ارسال نام =====
   function submitName() {
     if (!nameInput) return;
     const name = (nameInput.value || "").trim();
-    if (!name) { nameInput.focus(); return; }
+    if (!name) {
+      nameInput.focus();
+      return;
+    }
+
     playerName = name;
+    hideNameScreen();
+
     if (checkName(name)) {
-      if (nameScreen) nameScreen.classList.add("hidden");
       if (shilaBlack) shilaBlack.classList.remove("hidden");
       return;
     }
-    if (nameScreen) nameScreen.classList.add("hidden");
+
     if (menu) menu.classList.remove("hidden");
   }
 
@@ -534,7 +541,10 @@
 
   if (nameInput) {
     nameInput.addEventListener("keydown", e => {
-      if (e.key === "Enter") { e.preventDefault(); submitName(); }
+      if (e.key === "Enter") {
+        e.preventDefault();
+        submitName();
+      }
     });
   }
 
@@ -597,6 +607,7 @@
     });
   }
 
+  // ===== بازگشت به منو =====
   function goHome() {
     running = false;
     if (music) music.pause();
@@ -614,11 +625,13 @@
   bindSimple($("restart-btn"), startGame);
   bindSimple($("home-btn"), goHome);
 
+  // ===== شروع اولیه =====
   function init() {
+    showNameScreen();
     resize();
     drawRoad();
     drawPlayer();
-    console.log("✅ بازی لود شد - Mobile:", isMobile, "- DPR:", window.devicePixelRatio);
+    console.log("✅ بازی لود شد - Mobile:", isMobile);
   }
 
   if (document.readyState === "loading") {

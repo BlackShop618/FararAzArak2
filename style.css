@@ -22,6 +22,15 @@ body {
   touch-action: none;
 }
 
+/* ===== استثنا: صفحه ورود نام ===== */
+body.name-active {
+  position: static;
+  overflow: auto;
+  touch-action: auto;
+  user-select: auto;
+  -webkit-user-select: auto;
+}
+
 #game-container {
   position: fixed;
   top: 0;
@@ -77,13 +86,24 @@ canvas {
   background-repeat: no-repeat;
 }
 
+/* ===== صفحه ورود نام ===== */
 #name-screen {
   background: linear-gradient(135deg, #1a1612, #2a2218);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  touch-action: auto;
+  z-index: 100;
+}
+
+#name-screen .menu-content {
+  width: 100%;
+  max-width: 400px;
+  padding: 20px 0;
 }
 
 h1 {
   color: #f5c36a;
-  font-size: clamp(30px, 7vw, 60px);
+  font-size: clamp(28px, 7vw, 60px);
   margin-bottom: 10px;
 }
 
@@ -104,9 +124,9 @@ p.example {
 
 /* ===== ورودی نام ===== */
 #name-input {
-  width: 80%;
+  width: 90%;
   max-width: 320px;
-  padding: 14px 18px;
+  padding: 16px 18px;
   border-radius: 10px;
   border: 2px solid #88704b;
   background: #2a2218;
@@ -118,6 +138,11 @@ p.example {
   direction: rtl;
   -webkit-appearance: none;
   appearance: none;
+  touch-action: auto;
+  -webkit-user-select: text;
+  user-select: text;
+  position: relative;
+  z-index: 101;
 }
 
 #name-input:focus {
@@ -127,8 +152,16 @@ p.example {
 
 #name-input::placeholder {
   color: #777;
+  opacity: 1;
 }
 
+#name-submit {
+  margin-top: 20px;
+  position: relative;
+  z-index: 101;
+}
+
+/* ===== دکمه‌ها ===== */
 button {
   font-family: Tahoma, sans-serif;
   font-weight: bold;
@@ -191,21 +224,6 @@ button {
 
 button:active {
   transform: scale(.95);
-}
-
-.shila-buttons {
-  display: flex;
-  gap: 15px;
-  margin-top: 20px;
-  flex-wrap: wrap;
-  justify-content: center;
-  direction: rtl;
-}
-
-.shila-buttons .main-btn,
-.shila-buttons .secondary-btn {
-  margin-top: 0;
-  min-width: 120px;
 }
 
 #shila-black {
